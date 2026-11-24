@@ -132,3 +132,6 @@ autoload -Uz add-zsh-hook
 _cursor_beam() { print -n '\e[5 q' }
 add-zsh-hook precmd _cursor_beam
 
+
+# Added by the Hunk installer (https://hunk.dev)
+export PATH='/home/skjung/.hunk/bin':"$PATH"
