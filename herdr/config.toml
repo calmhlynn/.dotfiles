@@ -3,6 +3,9 @@ onboarding = false
 [update]
 channel = "stable"
 
+[terminal]
+default_shell = "zsh"
+
 [ui]
 agent_panel_sort = "spaces"
 show_agent_labels_on_pane_borders = true

@@ -458,34 +458,51 @@ install_tmux_plugins() {
 }
 
 current_shell() {
+    local user="$1"
+
     if [[ "$OS" == "Darwin" ]]; then
-        dscl . -read "/Users/$(id -un)" UserShell 2>/dev/null | awk '{print $2}'
+        dscl . -read "/Users/$user" UserShell 2>/dev/null | awk '{print $2}'
     else
-        getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7
+        getent passwd "$user" 2>/dev/null | cut -d: -f7
     fi
 }
 
 setup_shell() {
-    local zsh_path current
+    local zsh_path current user
 
     if ! zsh_path="$(command -v zsh)"; then
-        warn "skipping shell setup: zsh not found"
-        return
+        warn "cannot set the default shell: zsh not found"
+        return 1
     fi
 
-    current="$(current_shell)" || current=""
-    if [[ "$current" == "$zsh_path" ]]; then
-        info "zsh is already the default shell"
-        return
+    if [[ "$EUID" -eq 0 && -n "${SUDO_USER:-}" ]]; then
+        user="$SUDO_USER"
+    else
+        user="$(id -un)" || return 1
+    fi
+    current="$(current_shell "$user")" || current=""
+    if [[ "${current##*/}" != "zsh" || ! -x "$current" ]]; then
+        if ! grep -qxF -- "$zsh_path" /etc/shells; then
+            info "adding $zsh_path to /etc/shells"
+            printf '%s\n' "$zsh_path" | sudo tee -a /etc/shells >/dev/null || return 1
+        fi
+
+        info "changing default shell for $user to $zsh_path"
+        if [[ "$OS" == "Darwin" || "$EUID" -eq 0 ]]; then
+            chsh -s "$zsh_path" "$user" || return 1
+        else
+            sudo chsh -s "$zsh_path" "$user" || return 1
+        fi
+
+        current="$(current_shell "$user")" || current=""
+        if [[ "$current" != "$zsh_path" ]]; then
+            warn "could not verify the default shell for $user (reported: ${current:-unknown})"
+            return 1
+        fi
     fi
 
-    if ! grep -qF "$zsh_path" /etc/shells; then
-        info "adding $zsh_path to /etc/shells"
-        echo "$zsh_path" | sudo tee -a /etc/shells >/dev/null
-    fi
-
-    info "changing default shell to zsh"
-    chsh -s "$zsh_path" || warn "chsh failed — run manually: chsh -s $zsh_path"
+    export SHELL="$current"
+    info "default login shell for $user is $SHELL"
 }
 
 setup_bat_theme() {
@@ -554,7 +571,6 @@ main() {
     fi
 
     info "done! nvim → $NVIM_DIR"
-    info "restart your shell or run: exec zsh"
 }
 
 main "$@"
