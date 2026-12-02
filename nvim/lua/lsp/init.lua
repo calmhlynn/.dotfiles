@@ -1,5 +1,5 @@
 -- Server configs live in lsp/*.lua and are discovered via 'runtimepath'.
-vim.lsp.enable({ "clangd", "pyright", "eslint", "vtsls", "tailwindcss", "lua_ls" })
+vim.lsp.enable({ "clangd", "pyright", "vtsls" })
 
 vim.diagnostic.config({
 	virtual_text = false,
@@ -46,6 +46,20 @@ vim.api.nvim_create_autocmd("LspAttach", {
 		for _, win in ipairs(vim.fn.win_findbuf(ev.buf)) do
 			vim.wo[win][0].foldexpr = "v:lua.vim.lsp.foldexpr()"
 			vim.wo[win][0].foldtext = "v:lua.vim.lsp.foldtext()"
+		end
+	end,
+})
+
+vim.api.nvim_create_autocmd("BufWritePre", {
+	group = vim.api.nvim_create_augroup("lsp_format_on_save", { clear = true }),
+	desc = "Format with LSP before saving",
+	callback = function(ev)
+		for _, client in ipairs(vim.lsp.get_clients({ bufnr = ev.buf, method = "textDocument/formatting" })) do
+			-- clangd falls back to LLVM style without a .clang-format, so leave
+			-- C/C++ alone unless the project declares its own style.
+			if client.name ~= "clangd" or vim.fs.root(ev.buf, { ".clang-format", "_clang-format" }) then
+				vim.lsp.buf.format({ bufnr = ev.buf, id = client.id, timeout_ms = 500 })
+			end
 		end
 	end,
 })

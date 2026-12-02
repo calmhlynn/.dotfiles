@@ -288,7 +288,7 @@ install_cargo_tools() {
         return
     fi
 
-    local -a crates=(starship lsd bat ripgrep git-delta stylua zoxide tree-sitter-cli)
+    local -a crates=(starship lsd bat ripgrep git-delta zoxide tree-sitter-cli leaf-markdown-viewer tokei)
     local installed
     installed="$(cargo install --list)" || installed=""
 

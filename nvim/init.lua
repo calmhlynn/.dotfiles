@@ -1,5 +1,4 @@
 vim.g.mapleader = ";"
-vim.g.loaded_nvim_dir_plugin = 1
 vim.opt.number = true
 vim.opt.tabstop = 4
 vim.opt.scrolloff = 4
@@ -49,7 +48,6 @@ end
 
 vim.opt.clipboard = "unnamedplus"
 
-vim.g.tmux_navigator_no_mappings = 1
 vim.g.rustaceanvim = {
 	server = {
 		settings = function(root_dir, default_settings)
@@ -81,35 +79,6 @@ vim.g.rustaceanvim = {
 			},
 		},
 		lspmux = { enable = false },
-		on_attach = function(_, bufnr)
-			vim.keymap.set("n", "<leader>tt", function()
-				vim.cmd.RustLsp({ "testables" })
-			end, { buffer = bufnr, desc = "Rust Testables" })
-
-			vim.keymap.set("n", "<leader>em", function()
-				vim.cmd.RustLsp({ "expandMacro" })
-			end, { buffer = bufnr, desc = "Rust Expand Macro" })
-
-			vim.keymap.set("n", "<leader>rp", function()
-				vim.cmd.RustLsp({ "rebuildProcMacros" })
-			end, { buffer = bufnr, desc = "Rust Rebuild Proc Macros" })
-
-			vim.keymap.set("n", "<leader>rd", function()
-				vim.cmd.RustLsp({ "renderDiagnostic" })
-			end, { buffer = bufnr, desc = "Rust Render Diagnostic" })
-
-			vim.keymap.set("n", "<leader>mp", function()
-				vim.cmd.RustLsp({ "parentModule" })
-			end, { buffer = bufnr, desc = "Rust Parent Module" })
-
-			vim.keymap.set("n", "<leader>fc", function()
-				vim.cmd.RustLsp({ "flyCheck" })
-			end, { buffer = bufnr, desc = "Rust Fly Check" })
-
-			vim.keymap.set("n", "<leader>co", function()
-				vim.cmd.RustLsp({ "openCargo" })
-			end, { buffer = bufnr, desc = "Rust Open Cargo.toml" })
-		end,
 	},
 }
 
@@ -130,31 +99,21 @@ vim.pack.add({
 	{ src = "https://github.com/catppuccin/nvim", name = "catppuccin" },
 	"https://github.com/folke/snacks.nvim",
 	{ src = "https://github.com/nvim-treesitter/nvim-treesitter", version = "main" },
-	"https://github.com/stevearc/conform.nvim",
 	"https://github.com/lewis6991/gitsigns.nvim",
-	"https://github.com/folke/which-key.nvim",
 	"https://github.com/williamboman/mason.nvim",
 	{ src = "https://github.com/mrcjkb/rustaceanvim", version = vim.version.range("^9") },
-	{ src = "https://github.com/saecki/crates.nvim", version = "stable" },
-	"https://github.com/christoomey/vim-tmux-navigator",
 	"https://github.com/nvim-tree/nvim-web-devicons",
 	{ src = "https://github.com/akinsho/bufferline.nvim", version = vim.version.range("*") },
 	"https://github.com/MeanderingProgrammer/render-markdown.nvim",
-	"https://github.com/windwp/nvim-autopairs",
 })
 
 require("plugins.catppuccin")
 require("plugins.snacks")
 require("plugins.treesitter")
-require("plugins.conform")
 require("plugins.gitsigns")
-require("plugins.which-key")
 require("plugins.mason")
-require("plugins.crates")
-require("plugins.tmux-navigator")
 require("plugins.bufferline")
 require("plugins.render-markdown")
-require("plugins.autopairs")
 
 require("lsp")
 require("completion")

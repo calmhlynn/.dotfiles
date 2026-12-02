@@ -30,3 +30,6 @@ focus_pane_right = "prefix+right"
 [theme]
 name = "terminal"
 auto_switch = false
+
+[experimental]
+kitty_graphics = true

@@ -48,14 +48,6 @@ require("catppuccin").setup({
 			RenderMarkdownH6Bg = { bg = darken(colors.teal) },
 		}
 	end,
-	integrations = {
-		bufferline = true,
-		gitsigns = true,
-		mason = true,
-		render_markdown = true,
-		snacks = true,
-		which_key = true,
-	},
 })
 
 vim.cmd.colorscheme("catppuccin-mocha")

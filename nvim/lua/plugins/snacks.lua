@@ -38,15 +38,6 @@ require("snacks").setup({
 				},
 			},
 		},
-		previewers = {
-			diff = {
-				style = "terminal",
-				cmd = {
-					"delta",
-					"--paging=never",
-				},
-			},
-		},
 		sources = {
 			grep = {
 				args = { "--fixed-strings" },
@@ -166,33 +157,3 @@ end, { desc = "Colorschemes" })
 vim.keymap.set("n", "grr", function()
 	Snacks.picker.lsp_references()
 end, { desc = "References" })
-
--- Terminal
-local term_buf = nil
-local term_win = nil
-local function toggle_terminal()
-	if term_win and vim.api.nvim_win_is_valid(term_win) then
-		vim.api.nvim_win_hide(term_win)
-		term_win = nil
-		return
-	end
-	if term_buf and vim.api.nvim_buf_is_valid(term_buf) then
-		vim.cmd("botright split")
-		term_win = vim.api.nvim_get_current_win()
-		vim.api.nvim_win_set_buf(term_win, term_buf)
-	else
-		vim.cmd("botright split | terminal")
-		term_buf = vim.api.nvim_get_current_buf()
-		term_win = vim.api.nvim_get_current_win()
-	end
-	local height = math.floor(vim.o.lines * 0.2)
-	if vim.api.nvim_win_resize then
-		vim.api.nvim_win_resize(term_win, -1, height)
-	else
-		vim.api.nvim_win_set_height(term_win, height)
-	end
-	vim.cmd("startinsert")
-end
-vim.keymap.set("n", "t", toggle_terminal, { desc = "Terminal Toggle" })
-vim.keymap.set("t", "<C-t>", toggle_terminal, { desc = "Terminal Toggle" })
-vim.keymap.set("t", "<C-q>", [[<C-\><C-n>]], { desc = "Terminal Normal Mode" })
