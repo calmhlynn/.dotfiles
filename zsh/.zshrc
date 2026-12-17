@@ -103,10 +103,6 @@ if [[ $OSTYPE == linux* ]] && (( $+commands[systemctl] )); then
     compdef ssc=systemctl
 fi
 
-if (( $+commands[herdr] )); then
-  source <(herdr completion zsh)
-fi
-
 if (( $+commands[leaf] )); then
     source <(leaf --auto-complete zsh:dump)
 fi

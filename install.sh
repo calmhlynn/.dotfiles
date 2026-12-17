@@ -65,17 +65,17 @@ install_system_packages() {
                 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
                 setup_path
             fi
-            brew install zsh git git-lfs tmux curl unzip sevenzip fzf
+            brew install zsh git git-lfs curl unzip sevenzip fzf
             ;;
         apt)
             sudo apt-get update || warn "apt-get update failed, using cached package lists"
-            sudo apt-get install -y zsh git git-lfs tmux curl unzip p7zip-full build-essential clang pkg-config fontconfig fzf libncurses-dev libsensors-dev
+            sudo apt-get install -y zsh git git-lfs curl unzip p7zip-full build-essential clang pkg-config fontconfig fzf libncurses-dev libsensors-dev
             ;;
         dnf)
-            sudo dnf install -y zsh git git-lfs tmux curl unzip 7zip gcc gcc-c++ make clang pkgconf-pkg-config fontconfig fzf ncurses-devel lm_sensors-devel
+            sudo dnf install -y zsh git git-lfs curl unzip 7zip gcc gcc-c++ make clang pkgconf-pkg-config fontconfig fzf ncurses-devel lm_sensors-devel
             ;;
         pacman)
-            sudo pacman -Syu --noconfirm --needed zsh git git-lfs tmux curl unzip p7zip base-devel clang pkgconf fontconfig fzf ncurses lm_sensors
+            sudo pacman -Syu --noconfirm --needed zsh git git-lfs curl unzip p7zip base-devel clang pkgconf fontconfig fzf ncurses lm_sensors
             ;;
     esac
 }
@@ -157,70 +157,6 @@ install_neovim() {
     link_nvim
     info "neovim installed to $NVIM_DIR"
     "$NVIM_DIR/bin/nvim" --version | awk 'NR==1'
-}
-
-install_appimage_runtime() {
-    if [[ "$OS" == "Darwin" ]] || ! command -v dpkg &>/dev/null; then
-        return
-    fi
-
-    if dpkg -s libfuse2t64 &>/dev/null || dpkg -s libfuse2 &>/dev/null; then
-        return
-    fi
-
-    info "installing libfuse2 for AppImage support"
-    sudo apt-get install -y libfuse2t64 \
-        || sudo apt-get install -y libfuse2 \
-        || warn "libfuse2 unavailable; AppImages may not run"
-}
-
-install_ghostty() {
-    if [[ -n "${SSH_CLIENT:-}" || -n "${SSH_TTY:-}" || -n "${SSH_CONNECTION:-}" ]]; then
-        warn "SSH session detected — skipping ghostty (GUI terminal)"
-        return
-    fi
-
-    if [[ "$OS" == "Darwin" ]]; then
-        if brew list --cask ghostty &>/dev/null; then
-            info "ghostty already installed"
-            return
-        fi
-        info "installing ghostty"
-        brew install --cask ghostty
-        return
-    fi
-
-    if command -v ghostty &>/dev/null; then
-        info "ghostty already installed"
-        return
-    fi
-
-    info "installing ghostty"
-    local version arch url install_dir tmp
-    install_dir="$HOME/.local/bin"
-
-    version="$(curl -fsSL "https://api.github.com/repos/pkgforge-dev/ghostty-appimage/releases/latest" \
-        | grep '"tag_name"' | cut -d'"' -f4 | sed 's/^v//')" || version=""
-    if [[ -z "$version" ]]; then
-        warn "cannot query latest ghostty release, skipping"
-        return
-    fi
-    arch="$(uname -m)"
-
-    url="https://github.com/pkgforge-dev/ghostty-appimage/releases/download/v${version}/Ghostty-${version}-${arch}.AppImage"
-
-    mkdir -p "$install_dir"
-    tmp="$(mktemp)"
-    if ! curl -fsSL -o "$tmp" "$url"; then
-        rm -f "$tmp"
-        warn "ghostty download failed"
-        return 1
-    fi
-    chmod +x "$tmp"
-    mv "$tmp" "${install_dir}/ghostty"
-    info "ghostty ${version} installed to ${install_dir}/ghostty"
-
-    install_appimage_runtime
 }
 
 install_htop() {
@@ -401,21 +337,28 @@ link() {
     info "linked $dst → $src"
 }
 
+remove_stale_links() {
+    local dst
+
+    for dst in "$HOME"/.config/* "$HOME"/.config/*/*; do
+        if [[ -L "$dst" && ! -e "$dst" && "$(readlink "$dst")" == "$DOTFILES"/* ]]; then
+            rm "$dst"
+            info "removed stale link $dst"
+        fi
+    done
+}
+
 create_symlinks() {
     info "creating symlinks"
 
+    remove_stale_links
     link "$DOTFILES/zsh/.zshrc"      "$HOME/.zshrc"
     link "$DOTFILES/nvim"            "$HOME/.config/nvim"
-    link "$DOTFILES/tmux"            "$HOME/.config/tmux"
     link "$DOTFILES/bat"             "$HOME/.config/bat"
-    link "$DOTFILES/ghostty"         "$HOME/.config/ghostty"
-    link "$DOTFILES/herdr"           "$HOME/.config/herdr"
-    link "$DOTFILES/lazygit"         "$HOME/.config/lazygit"
     link "$DOTFILES/leaf"            "$HOME/.config/leaf"
     link "$DOTFILES/htop"            "$HOME/.config/htop"
     link "$DOTFILES/.gitconfig"      "$HOME/.gitconfig"
     link "$DOTFILES/.gitexclude"     "$HOME/.gitexclude"
-
 }
 
 install_treesitter() {
@@ -426,35 +369,6 @@ install_treesitter() {
 
     info "bootstrapping Neovim plugins and Tree-sitter parsers"
     nvim --headless +qa || warn "neovim bootstrap reported errors"
-}
-
-install_tmux_plugins() {
-    if ! command -v tmux &>/dev/null; then
-        warn "skipping tmux plugins: tmux not found"
-        return
-    fi
-
-    local tpm_dir="$HOME/.tmux/plugins/tpm"
-
-    if [[ ! -d "$tpm_dir" ]]; then
-        info "installing TPM"
-        if ! git clone https://github.com/tmux-plugins/tpm "$tpm_dir"; then
-            warn "TPM clone failed"
-            return
-        fi
-    fi
-
-    info "installing tmux plugins"
-    local tpm_session="_tpm_install"
-    if ! tmux has-session -t "$tpm_session" 2>/dev/null; then
-        if ! tmux new-session -d -s "$tpm_session" 2>/dev/null; then
-            warn "cannot start tmux server, skipping plugin install"
-            return
-        fi
-    fi
-    tmux set-environment -g TMUX_PLUGIN_MANAGER_PATH "$HOME/.tmux/plugins/"
-    "$tpm_dir/bin/install_plugins" || warn "tmux plugin install failed"
-    tmux kill-session -t "$tpm_session" 2>/dev/null || true
 }
 
 current_shell() {
@@ -548,7 +462,6 @@ main() {
 
     run_step install_system_packages
     run_step install_neovim
-    run_step install_ghostty
     run_step install_htop
     run_step install_rust
     run_step install_cargo_tools
@@ -557,7 +470,6 @@ main() {
     run_step setup_git_lfs
     run_step setup_shell
     run_step install_treesitter
-    run_step install_tmux_plugins
     run_step setup_bat_theme
 
     if [[ -x "$HOME/.sdotfiles/install.sh" ]]; then
