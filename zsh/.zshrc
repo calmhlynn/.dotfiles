@@ -120,6 +120,8 @@ if (( $+commands[rex] )); then
     [[ ! -f "$ZCOMPLDIR/_rex" ]] && rex completion zsh > "$ZCOMPLDIR/_rex"
 fi
 
+[[ -r ~/.config/rex/scripts/commands.zsh ]] && source ~/.config/rex/scripts/commands.zsh
+
 autoload -Uz add-zsh-hook
 _cursor_beam() { print -n '\e[5 q' }
 add-zsh-hook precmd _cursor_beam

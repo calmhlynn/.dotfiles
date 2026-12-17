@@ -366,6 +366,23 @@ remove_stale_links() {
     done
 }
 
+# leaf writes machine-specific code into ~/.config/rex, so that folder is local
+# and only its tracked entries are links.
+link_rex() {
+    local config="$HOME/.config/rex" entry
+
+    if [[ -L "$config" ]]; then
+        rm "$config"
+    fi
+    for entry in "$DOTFILES"/rex/*; do
+        link "$entry" "$config/${entry##*/}"
+    done
+    if ! grep -qsxF 'require("main")' "$config/init.lua"; then
+        printf 'require("main")\n' >> "$config/init.lua"
+    fi
+    mkdir -p -m 700 "${REX_DAILY_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/rex-daily}"
+}
+
 create_symlinks() {
     info "creating symlinks"
 
@@ -376,6 +393,16 @@ create_symlinks() {
     link "$DOTFILES/htop"            "$HOME/.config/htop"
     link "$DOTFILES/.gitconfig"      "$HOME/.gitconfig"
     link "$DOTFILES/.gitexclude"     "$HOME/.gitexclude"
+    link_rex
+}
+
+setup_leaf_rex() {
+    if ! command -v rex &>/dev/null || ! command -v leaf &>/dev/null; then
+        info "skipping leaf for Rex: rex or leaf not found"
+        return
+    fi
+
+    leaf rex install </dev/null
 }
 
 install_treesitter() {
@@ -485,6 +512,7 @@ main() {
     run_step install_leaf
     run_step install_fonts
     run_step create_symlinks
+    run_step setup_leaf_rex
     run_step setup_git_lfs
     run_step setup_shell
     run_step install_treesitter
