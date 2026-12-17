@@ -10,9 +10,8 @@ unset REX_SESSION REX_BLOCK REX_WINDOW REX_CLIENT
 unset REX_CONFIG
 export XDG_RUNTIME_DIR="$tmp/rex-runtime"
 mkdir -p "$XDG_RUNTIME_DIR/rex"
-mkdir -p "$XDG_CONFIG_HOME/rex"
-ln -s "$here"/* "$XDG_CONFIG_HOME/rex/"
-echo 'require("main")' >"$XDG_CONFIG_HOME/rex/init.lua"
+mkdir -p "$XDG_CONFIG_HOME"
+ln -s "$here" "$XDG_CONFIG_HOME/rex"
 rex server run --listen "$REX_SERVER" >server.log 2>&1 &
 server=$!
 cleanup() {
