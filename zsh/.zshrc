@@ -103,10 +103,6 @@ if [[ $OSTYPE == linux* ]] && (( $+commands[systemctl] )); then
     compdef ssc=systemctl
 fi
 
-if (( $+commands[leaf] )); then
-    source <(leaf --auto-complete zsh:dump)
-fi
-
 if (( $+commands[starship] )); then
     eval "$(starship init zsh)"
 fi

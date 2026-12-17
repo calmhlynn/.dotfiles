@@ -224,7 +224,7 @@ install_cargo_tools() {
         return
     fi
 
-    local -a crates=(starship lsd bat ripgrep git-delta zoxide tree-sitter-cli leaf-markdown-viewer tokei)
+    local -a crates=(starship lsd bat ripgrep git-delta zoxide tree-sitter-cli tokei)
     local installed
     installed="$(cargo install --list)" || installed=""
 
@@ -239,6 +239,24 @@ install_cargo_tools() {
             cargo install "$crate" || warn "failed to install $crate"
         fi
     done
+}
+
+install_leaf() {
+    local bin_dir="$HOME/.local/bin" comp_dir="$HOME/.local/share/zinit/completions" version
+
+    if [[ -x "$bin_dir/leaf" ]]; then
+        info "leaf already installed"
+        return
+    fi
+
+    info "installing leaf"
+    curl -fsSL https://leaf.dipxsy.app | LEAF_INSTALL_DIR="$bin_dir" sh || return 1
+
+    version="$("$bin_dir/leaf" version | awk '{print $2}')"
+    mkdir -p "$comp_dir"
+    curl -fsSL -o "$comp_dir/_leaf" \
+        "https://raw.githubusercontent.com/DeepanshuMishraa/leaf/v${version}/completions/_leaf" \
+        || warn "leaf completion download failed"
 }
 
 install_hack_font() {
@@ -355,7 +373,6 @@ create_symlinks() {
     link "$DOTFILES/zsh/.zshrc"      "$HOME/.zshrc"
     link "$DOTFILES/nvim"            "$HOME/.config/nvim"
     link "$DOTFILES/bat"             "$HOME/.config/bat"
-    link "$DOTFILES/leaf"            "$HOME/.config/leaf"
     link "$DOTFILES/htop"            "$HOME/.config/htop"
     link "$DOTFILES/.gitconfig"      "$HOME/.gitconfig"
     link "$DOTFILES/.gitexclude"     "$HOME/.gitexclude"
@@ -465,6 +482,7 @@ main() {
     run_step install_htop
     run_step install_rust
     run_step install_cargo_tools
+    run_step install_leaf
     run_step install_fonts
     run_step create_symlinks
     run_step setup_git_lfs
