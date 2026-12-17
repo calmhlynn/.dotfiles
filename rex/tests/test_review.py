@@ -1,7 +1,10 @@
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -68,6 +71,24 @@ class EvidenceTest(unittest.TestCase):
         meta["payload"]["source"] = {"subagent": "guardian"}
         self.assertEqual(evidence.codex_session(write_lines(self.folder / "b", [meta, item]))["turns"], [])
 
+    def test_repositories_every_commit_in_period_listed(self) -> None:
+        def git(*args: str, when: int = 0) -> None:
+            dates = {"GIT_AUTHOR_DATE": f"@{when} +0000", "GIT_COMMITTER_DATE": f"@{when} +0000"}
+            subprocess.run(["git", "-C", str(self.folder), *args], check=True, capture_output=True, env={**os.environ, **dates})
+
+        git("init", "-b", "main")
+        git("config", "user.email", "me@example.com")
+        git("config", "user.name", "me")
+        for number in range(4):
+            (self.folder / "file").write_text(str(number))
+            git("add", "file")
+            git("commit", "--no-gpg-sign", "-m", f"change {number}", when=1_700_000_000 + number * 1000)
+        (self.folder / "file").write_text("pending")
+        repository, = evidence.repositories({str(self.folder)}, 1_700_000_500, 1_700_003_500)
+        self.assertEqual([commit["subject"] for commit in repository["commits"]], ["change 3", "change 2", "change 1"])
+        self.assertIn("1 file changed", repository["commits"][0]["stat"])
+        self.assertEqual(repository["uncommitted"], 1)
+
     def test_commands_hook_log_replaces_later_history(self) -> None:
         (self.folder / "zsh").mkdir()
         (self.folder / "zsh/history").write_bytes(b": 100:0;old\n: 200:0;duplicate\n")
@@ -93,8 +114,44 @@ class ReviewTest(unittest.TestCase):
             raise RuntimeError("offline")
         return self.data
 
+    def finish(self, day: str, period: str) -> None:
+        self.report.with_name(f"{day}.md").write_text(f"# Daily Review {day}\n\nPeriod: {period}\n\n{ANSWER}", "utf8")
+
+    def run_at(self, moment: datetime, typed: list[datetime]) -> mock.Mock:
+        self.report = self.report.with_name(f"{moment:%Y-%m-%d}.md")
+        self.report.write_text("# Daily Report\ntable", "utf8")
+        self.data["conversations"] = []
+        self.data["commands"] = [{"time": when.timestamp(), "command": "ls"} for when in typed]
+        argv = ["review", "--hosts", "here", "--to", str(moment.timestamp()), "--min-activity", "2", "--output", str(self.report)]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(review, "reflect", return_value=ANSWER) as reflect:
+            self.assertEqual(review.main(), 0)
+        return reflect
+
+    def test_main_day_off_nothing_written(self) -> None:
+        friday_evening, past_midnight, saturday = datetime(2026, 1, 2, 20), datetime(2026, 1, 3, 1), datetime(2026, 1, 3, 9)
+        reflect = self.run_at(datetime(2026, 1, 3, 17, 50), [friday_evening, past_midnight, saturday])
+        reflect.assert_not_called()
+        self.assertFalse(self.report.exists())
+
+    def test_main_after_days_off_period_resumes_from_previous_review(self) -> None:
+        self.finish("2026-01-02", "01-01 17:50 to 01-02 17:50")
+        monday = datetime(2026, 1, 5, 17, 50)
+        self.run_at(monday, [datetime(2026, 1, 5, 9), datetime(2026, 1, 5, 10)])
+        self.assertEqual(review.gather.call_args.args, ("here", datetime(2026, 1, 2, 17, 50).timestamp(), monday.timestamp()))
+        self.assertIn("Period: 01-02 17:50 to 01-05 17:50", self.report.read_text("utf8"))
+
+    def test_activity_morning_review_counts_previous_day(self) -> None:
+        found = {"here": {"conversations": [], "commands": [{"time": datetime(2026, 1, 1, 15).timestamp()}]}}
+        self.assertEqual(review.activity(found, datetime(2026, 1, 2, 9).timestamp()), 1)
+        self.assertEqual(review.activity(found, datetime(2026, 1, 2, 17, 50).timestamp()), 0)
+
+    def test_period_start_missing_or_old_review_one_day(self) -> None:
+        end = 100.0 * review.DAY
+        for covered in (None, end - review.MAX_PERIOD - 1, end + 1):
+            self.assertEqual(review.period_start(covered, end), end - review.DAY)
+
     def test_main_success_previous_advice_and_table_included(self) -> None:
-        self.report.with_name("2026-01-01.md").write_text("# Yesterday\n" + ANSWER, "utf8")
+        self.finish("2026-01-01", "12-31 17:50 to 01-01 17:50")
         with mock.patch.object(review, "reflect", return_value=ANSWER) as reflect:
             self.assertEqual(review.main(), 0)
         prompt = reflect.call_args.args[0]

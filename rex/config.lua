@@ -19,6 +19,8 @@ return {
     },
     report = {
         at = "23:58",
+        -- A day with fewer typed prompts and commands is a day off, without a review.
+        min_activity = 5,
     },
     snapshot = {
         interval = 30,

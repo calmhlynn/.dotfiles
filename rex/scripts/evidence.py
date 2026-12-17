@@ -183,7 +183,8 @@ def commands(start: float, end: float) -> list[dict[str, Any]]:
 
 def git(directory: str, *args: str) -> str:
     result = subprocess.run(["git", "-C", directory, *args], capture_output=True, text=True, errors="replace", timeout=30)
-    return result.stdout.strip() if result.returncode == 0 else ""
+    # A bare strip() would also eat the record separators of the log format.
+    return result.stdout.strip("\n") if result.returncode == 0 else ""
 
 
 def repositories(directories: set[str], start: float, end: float) -> list[dict[str, Any]]:

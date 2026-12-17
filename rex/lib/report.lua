@@ -1,3 +1,4 @@
+local config = require("config")
 local settings = require("lib.settings")
 local journal = require("lib.journal")
 local query = require("lib.query")
@@ -132,12 +133,12 @@ function report.review(hosts, due)
         settings.directory .. "scripts/review.py",
         "--hosts",
         table.concat(hosts, ","),
-        "--from",
-        tostring(due - 86400),
         "--to",
         tostring(due),
         "--retries",
         "3",
+        "--min-activity",
+        tostring(config.report.min_activity),
         "--output",
         report.path(due),
     }, { detach = true, stdout = false, stderr = false }))
